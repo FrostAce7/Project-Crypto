@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visual Cryptography: Text, Scribble, Image & PNG Export</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>Visual Cryptography System</h1>
+    <p>
+      Invented by Moni Naor and Adi Shamir (1994), <strong>Visual Cryptography</strong> encrypts text, drawings, or images into two random noise shares. Download the shares as transparent PNGs to print them on clear sheets, or stack them interactively below.
+    </p>
+
+    <!-- Core Concepts -->
+    <div class="card">
+      <h2>Core Concepts</h2>
+      <div class="grid-3">
+        <div class="concept-box">
+          <h3>1. Secret Sharing</h3>
+          <p>A binary image is split into <strong>n</strong> shares. Looking at a single share reveals zero information—it looks like pure static noise.</p>
+        </div>
+        <div class="concept-box">
+          <h3>2. Subpixel Expansion</h3>
+          <p>Each original pixel expands into a <strong>2×2 block</strong> of black and white subpixels. White pixels use identical patterns; black pixels use complementary patterns.</p>
+        </div>
+        <div class="concept-box">
+          <h3>3. Optical Stacking</h3>
+          <p>When shares overlap, black blocks stay dark while white blocks leave 50% clear space, creating enough contrast for your eyes to read the secret.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 1: Text, Scribble & Image Upload -->
+    <div class="card">
+      <h2>Step 1: Type Text, Scribble, or Upload an Image</h2>
+      <div class="controls">
+        <input type="text" id="secretText" placeholder="Enter secret text..." maxlength="14" value="SECRET" />
+        <button onclick="renderTextToCanvas()">Stamp Text</button>
+        <label class="file-btn">
+          Upload Image/Logo
+          <input type="file" id="imageUpload" accept="image/*" hidden />
+        </label>
+        <button class="secondary" onclick="clearScribble()">Clear</button>
+      </div>
+
+      <div class="controls threshold-row">
+        <label for="thresholdSlider">B&W Threshold (for photos/logos): <strong id="thresholdVal">128</strong></label>
+        <input type="range" id="thresholdSlider" min="20" max="235" value="128" oninput="updateThreshold(this.value)" />
+        <button onclick="encryptCanvas()">Encrypt into 2 Shares</button>
+      </div>
+
+      <div class="workspace">
+        <canvas id="scribbleCanvas" width="200" height="80"></canvas>
+        <span class="hint">Draw inside the box, stamp text, or upload a logo, then click "Encrypt into 2 Shares".</span>
+      </div>
+    </div>
+
+    <!-- Step 2: Generated Shares + PNG Download Buttons -->
+    <div class="card">
+      <h2>Step 2: Generated Cipher Shares</h2>
+      <p class="hint">Neither Share 1 nor Share 2 reveals any trace of your secret on its own. Downloaded PNGs have transparent backgrounds for real-world stacking.</p>
+      <div class="canvas-row">
+        <div class="canvas-wrapper">
+          <p><strong>Share 1 (Key Transparency)</strong></p>
+          <canvas id="share1Canvas" width="400" height="160"></canvas>
+          <div class="download-row">
+            <button class="secondary" onclick="downloadSharePNG('share1Canvas', 'share1-transparent.png', true)">
+              Download Share 1 (.PNG)
+            </button>
+          </div>
+        </div>
+
+        <div class="canvas-wrapper">
+          <p><strong>Share 2 (Cipher Transparency)</strong></p>
+          <canvas id="share2Canvas" width="400" height="160"></canvas>
+          <div class="download-row">
+            <button class="secondary" onclick="downloadSharePNG('share2Canvas', 'share2-transparent.png', true)">
+              Download Share 2 (.PNG)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Interactive Optical Decoder + Decoded PNG Download -->
+    <div class="card">
+      <h2>Step 3: Interactive Optical Decoder</h2>
+      <p class="hint">Slide Share 2 horizontally over Share 1 until the subpixels align (Offset = 0px) to decode the hidden message.</p>
+      <div class="workspace">
+        <div class="stack-stage">
+          <canvas id="decodeShare1" width="400" height="160"></canvas>
+          <canvas id="decodeShare2" width="400" height="160"></canvas>
+        </div>
+        <div class="slider-box">
+          <label for="offsetSlider">Horizontal Alignment Offset: <strong id="offsetVal">60px</strong></label>
+          <input type="range" id="offsetSlider" min="-120" max="120" value="60" oninput="updateAlignment(this.value)" />
+          <div class="btn-group">
+            <button class="secondary" onclick="updateAlignment(0)">Snap to Decode (0px)</button>
+            <button onclick="downloadDecodedPNG()">Download Decoded (.PNG)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
