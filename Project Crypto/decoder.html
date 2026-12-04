@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visual Cryptography — Share PNG Decoder</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .nav-bar { display: flex; gap: 1rem; margin-bottom: 1.5rem; }
+    .nav-bar a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+      padding: 0.4rem 0.8rem;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+    }
+    .nav-bar a:hover { background: rgba(56, 189, 248, 0.15); }
+    .stack-stage { width: 400px; height: 160px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="nav-bar">
+      <a href="index.html">← Back to Main Encryptor</a>
+      <a href="color-crypto.html">RGB Color & Dithering →</a>
+    </nav>
+
+    <h1>Standalone Share Decoder</h1>
+    <p>Upload two previously saved Visual Cryptography Share PNGs below and align them to reveal the hidden message.</p>
+
+    <div class="card">
+      <h2>1. Upload Your Two Share PNGs</h2>
+      <div class="controls">
+        <label class="file-btn">
+          Load Share 1 (.PNG)
+          <input type="file" id="loadShare1" accept="image/*" hidden />
+        </label>
+        <label class="file-btn">
+          Load Share 2 (.PNG)
+          <input type="file" id="loadShare2" accept="image/*" hidden />
+        </label>
+        <span id="statusText" class="hint">Waiting for both shares...</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Align Shares to Decode</h2>
+      <div class="workspace">
+        <div class="stack-stage" id="stage">
+          <canvas id="canvas1" width="400" height="160"></canvas>
+          <canvas id="canvas2" width="400" height="160"></canvas>
+        </div>
+
+        <div class="slider-box">
+          <label for="xOffset">Horizontal Offset (X): <strong id="xVal">40px</strong></label>
+          <input type="range" id="xOffset" min="-150" max="150" value="40" oninput="moveLayer()" />
+
+          <label for="yOffset">Vertical Offset (Y): <strong id="yVal">0px</strong></label>
+          <input type="range" id="yOffset" min="-100" max="100" value="0" oninput="moveLayer()" />
+
+          <div class="btn-group">
+            <button class="secondary" onclick="snapZero()">Snap to Center (0, 0)</button>
+            <button onclick="saveResult()">Download Decoded (.PNG)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const c1 = document.getElementById('canvas1');
+    const c2 = document.getElementById('canvas2');
+    const stage = document.getElementById('stage');
+    let loadedCount = 0;
+
+    function handleUpload(inputId, targetCanvas) {
+      document.getElementById(inputId).addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            stage.style.width = img.width + 'px';
+            stage.style.height = img.height + 'px';
+            c1.width = c2.width = img.width;
+            c1.height = c2.height = img.height;
+
+            const ctx = targetCanvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, img.width, img.height);
+            ctx.drawImage(img, 0, 0);
+
+            loadedCount++;
+            document.getElementById('statusText').textContent =
+              loadedCount >= 2 ? 'Both shares loaded! Slide to decode.' : '1 share loaded. Upload the second share.';
+            moveLayer();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    handleUpload('loadShare1', c1);
+    handleUpload('loadShare2', c2);
+
+    function moveLayer() {
+      const x = document.getElementById('xOffset').value;
+      const y = document.getElementById('yOffset').value;
+      document.getElementById('xVal').textContent = x + 'px';
+      document.getElementById('yVal').textContent = y + 'px';
+      c2.style.left = x + 'px';
+      c2.style.top = y + 'px';
+    }
+
+    function snapZero() {
+      document.getElementById('xOffset').value = 0;
+      document.getElementById('yOffset').value = 0;
+      moveLayer();
+    }
+
+    function saveResult() {
+      const out = document.createElement('canvas');
+      out.width = c1.width;
+      out.height = c1.height;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.drawImage(c1, 0, 0);
+      ctx.drawImage(c2, Number(document.getElementById('xOffset').value), Number(document.getElementById('yOffset').value));
+
+      const a = document.createElement('a');
+      a.download = 'decoded-output.png';
+      a.href = out.toDataURL('image/png');
+      a.click();
+    }
+  </script>
+</body>
+</html>
