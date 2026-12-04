@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visual Cryptography — Pro Scribbler & Print Alignment Guides</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .nav-bar { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.5rem; }
+    .nav-bar a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+      padding: 0.4rem 0.9rem;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+    }
+    .nav-bar a.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+    .nav-bar a:hover:not(.active) { background: rgba(56, 189, 248, 0.15); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="nav-bar">
+      <a href="index.html">Main Encryptor</a>
+      <a href="decoder.html">Share Decoder</a>
+      <a href="colorcrypto.html">RGB Color & Dithering</a>
+      <a href="threshold-crypto.html">(2, 3)-Threshold</a>
+      <a href="print-scribble.html" class="active">Scribbler & Print Guides</a>
+    </nav>
+
+    <h1>Pro Scribbler & Print-Ready Alignment Guides</h1>
+    <p>Draw signatures or secrets using Pen, Eraser, Brush Size, and Undo—then export transparent shares with <strong>+ corner alignment crosshairs</strong> for printing on clear sheets.</p>
+
+    <div class="card">
+      <h2>1. Scribble Pad (Pen, Eraser, Size & Undo)</h2>
+      <div class="controls">
+        <button id="penBtn" onclick="setMode('pen')">Pen</button>
+        <button id="eraserBtn" class="secondary" onclick="setMode('eraser')">Eraser</button>
+        <label for="sizeSlider">Brush: <strong id="sizeLabel">4px</strong></label>
+        <input type="range" id="sizeSlider" min="1" max="16" value="4" oninput="setSize(this.value)" />
+        <button class="secondary" onclick="undoStroke()">Undo</button>
+        <button class="secondary" onclick="resetPad()">Clear</button>
+        <button onclick="encryptPad()">Encrypt</button>
+      </div>
+      <div class="workspace">
+        <canvas id="scribbleCanvas" width="200" height="80"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Print-Ready Shares with Corner Crosshairs (+)</h2>
+      <div class="canvas-row">
+        <div class="canvas-wrapper">
+          <p><strong>Share 1 (With + Guides)</strong></p>
+          <canvas id="pShare1" width="400" height="160"></canvas>
+          <div class="download-row">
+            <button class="secondary" onclick="exportWithGuides('pShare1', 'print-share1.png')">
+              Download Print Share 1 (.PNG)
+            </button>
+          </div>
+        </div>
+        <div class="canvas-wrapper">
+          <p><strong>Share 2 (With + Guides)</strong></p>
+          <canvas id="pShare2" width="400" height="160"></canvas>
+          <div class="download-row">
+            <button class="secondary" onclick="exportWithGuides('pShare2', 'print-share2.png')">
+              Download Print Share 2 (.PNG)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const pad = document.getElementById('scribbleCanvas');
+    const ctx = pad.getContext('2d');
+    const PATTERNS = [[[0,1],[1,0]],[[1,0],[0,1]],[[0,0],[1,1]],[[1,1],[0,0]],[[0,1],[0,1]],[[1,0],[1,0]]];
+
+    let drawing = false;
+    let mode = 'pen';
+    let size = 4;
+    let history = [];
+
+    function saveHistory() {
+      if (history.length > 15) history.shift();
+      history.push(ctx.getImageData(0, 0, pad.width, pad.height));
+    }
+
+    function undoStroke() {
+      if (history.length > 0) {
+        ctx.putImageData(history.pop(), 0, 0);
+        encryptPad();
+      }
+    }
+
+    function resetPad() {
+      saveHistory();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, pad.width, pad.height);
+      encryptPad();
+    }
+
+    function setMode(m) {
+      mode = m;
+      document.getElementById('penBtn').className = m === 'pen' ? '' : 'secondary';
+      document.getElementById('eraserBtn').className = m === 'eraser' ? '' : 'secondary';
+    }
+
+    function setSize(v) {
+      size = Number(v);
+      document.getElementById('sizeLabel').textContent = v + 'px';
+    }
+
+    function getPos(e) {
+      const r = pad.getBoundingClientRect();
+      return {
+        x: ((e.clientX - r.left) / r.width) * pad.width,
+        y: ((e.clientY - r.top) / r.height) * pad.height
+      };
+    }
+
+    pad.addEventListener('pointerdown', (e) => {
+      saveHistory();
+      drawing = true;
+      const { x, y } = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+    });
+
+    pad.addEventListener('pointermove', (e) => {
+      if (!drawing) return;
+      const { x, y } = getPos(e);
+      ctx.lineWidth = size;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = mode === 'eraser' ? '#ffffff' : '#000000';
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (drawing) {
+        drawing = false;
+        encryptPad();
+      }
+    });
+
+    function encryptPad() {
+      const w = pad.width, h = pad.height;
+      const data = ctx.getImageData(0, 0, w, h).data;
+      const out1 = new ImageData(w * 2, h * 2);
+      const out2 = new ImageData(w * 2, h * 2);
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const isBlack = (data[i] + data[i + 1] + data[i + 2]) / 3 < 128;
+          const pat = PATTERNS[Math.floor(Math.random() * 6)];
+
+          for (let dy = 0; dy < 2; dy++) {
+            for (let dx = 0; dx < 2; dx++) {
+              const p1 = pat[dy][dx];
+              const p2 = isBlack ? 1 - p1 : p1;
+              const idx = ((y * 2 + dy) * (w * 2) + (x * 2 + dx)) * 4;
+              out1.data.set([p1 ? 0 : 255, p1 ? 0 : 255, p1 ? 0 : 255, 255], idx);
+              out2.data.set([p2 ? 0 : 255, p2 ? 0 : 255, p2 ? 0 : 255, 255], idx);
+            }
+          }
+        }
+      }
+
+      document.getElementById('pShare1').getContext('2d').putImageData(out1, 0, 0);
+      document.getElementById('pShare2').getContext('2d').putImageData(out2, 0, 0);
+    }
+
+    function exportWithGuides(canvasId, filename) {
+      const src = document.getElementById(canvasId);
+      const margin = 20;
+      const exp = document.createElement('canvas');
+      exp.width = src.width + margin * 2;
+      exp.height = src.height + margin * 2;
+      const eCtx = exp.getContext('2d');
+
+      eCtx.drawImage(src, margin, margin);
+      const img = eCtx.getImageData(margin, margin, src.width, src.height);
+      for (let i = 0; i < img.data.length; i += 4) {
+        if (img.data[i] > 200) img.data[i + 3] = 0;
+      }
+      eCtx.putImageData(img, margin, margin);
+
+      eCtx.strokeStyle = '#000000';
+      eCtx.lineWidth = 2;
+      const points = [,
+        [exp.width - 10, 10],
+        [10, exp.height - 10],
+        [exp.width - 10, exp.height - 10]
+      ];
+      points.forEach(([cx, cy]) => {
+        eCtx.beginPath();
+        eCtx.moveTo(cx - 6, cy);
+        eCtx.lineTo(cx + 6, cy);
+        eCtx.moveTo(cx, cy - 6);
+        eCtx.lineTo(cx, cy + 6);
+        eCtx.stroke();
+      });
+
+      const a = document.createElement('a');
+      a.download = filename;
+      a.href = exp.toDataURL('image/png');
+      a.click();
+    }
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, pad.width, pad.height);
+    ctx.fillStyle = '#000000';
+    ctx.font = 'bold 26px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SIGN HERE', pad.width / 2, pad.height / 2);
+    encryptPad();
+  </script>
+</body>
+</html>

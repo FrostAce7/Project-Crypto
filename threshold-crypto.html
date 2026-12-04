@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visual Cryptography — (2, 3)-Threshold Secret Sharing</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .nav-bar { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.5rem; }
+    .nav-bar a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 700;
+      padding: 0.4rem 0.9rem;
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+    }
+    .nav-bar a.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+    .nav-bar a:hover:not(.active) { background: rgba(56, 189, 248, 0.15); }
+    .share-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+    .share-grid canvas { width: 100%; height: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="nav-bar">
+      <a href="index.html">Main Encryptor</a>
+      <a href="decoder.html">Share Decoder</a>
+      <a href="colorcrypto.html">RGB Color & Dithering</a>
+      <a href="threshold-crypto.html" class="active">(2, 3)-Threshold</a>
+      <a href="print-scribble.html">Scribbler & Print Guides</a>
+    </nav>
+
+    <h1>(2, 3)-Threshold Visual Cryptography</h1>
+    <p>
+      Unlike standard (2, 2) schemes where losing one share locks the secret forever, a <strong>(2, 3)-Threshold Scheme</strong> generates <strong>3 shares</strong>. Stacking <strong>any 2 shares</strong> reveals the secret!
+    </p>
+
+    <div class="card">
+      <h2>1. Enter Secret Text</h2>
+      <div class="controls">
+        <input type="text" id="threshText" value="2 OF 3" maxlength="12" />
+        <button onclick="generateThresholdShares()">Generate 3 Shares</button>
+      </div>
+      <div class="workspace">
+        <canvas id="srcCanvas" width="200" height="80" style="width:360px;height:144px;"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Generated 3 Shares (3× Subpixel Expansion)</h2>
+      <div class="share-grid">
+        <div class="canvas-wrapper">
+          <p><strong>Share 1</strong></p>
+          <canvas id="tShare1" width="600" height="80"></canvas>
+        </div>
+        <div class="canvas-wrapper">
+          <p><strong>Share 2</strong></p>
+          <canvas id="tShare2" width="600" height="80"></canvas>
+        </div>
+        <div class="canvas-wrapper">
+          <p><strong>Share 3</strong></p>
+          <canvas id="tShare3" width="600" height="80"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Test Any Pair of Shares</h2>
+      <div class="controls">
+        <label><input type="checkbox" id="use1" checked onchange="renderStack()" /> Stack Share 1</label>
+        <label><input type="checkbox" id="use2" checked onchange="renderStack()" /> Stack Share 2</label>
+        <label><input type="checkbox" id="use3" onchange="renderStack()" /> Stack Share 3</label>
+      </div>
+      <div class="workspace">
+        <canvas id="stackOut" width="600" height="80" style="width:100%;max-width:600px;"></canvas>
+        <span id="pairHint" class="hint">Check any 2 shares above to decode the secret.</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const srcCanvas = document.getElementById('srcCanvas');
+    const sCtx = srcCanvas.getContext('2d');
+    const c1 = document.getElementById('tShare1');
+    const c2 = document.getElementById('tShare2');
+    const c3 = document.getElementById('tShare3');
+
+    function generateThresholdShares() {
+      const w = 200, h = 80;
+      sCtx.fillStyle = '#ffffff';
+      sCtx.fillRect(0, 0, w, h);
+      sCtx.fillStyle = '#000000';
+      sCtx.font = 'bold 28px monospace';
+      sCtx.textAlign = 'center';
+      sCtx.textBaseline = 'middle';
+      const txt = document.getElementById('threshText').value.trim() || 'SECRET';
+      sCtx.fillText(txt, w / 2, h / 2);
+
+      const img = sCtx.getImageData(0, 0, w, h).data;
+      const out1 = new ImageData(w * 3, h);
+      const out2 = new ImageData(w * 3, h);
+      const out3 = new ImageData(w * 3, h);
+
+      const perms = [,
+ ,
+        [0, 0, 1]
+      ];
+
+      function putSub(imageData, x, y, isBlack) {
+        const idx = (y * (w * 3) + x) * 4;
+        const val = isBlack ? 0 : 255;
+        imageData.data.set([val, val, val, 255], idx);
+      }
+
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = (y * w + x) * 4;
+          const isBlack = img[i] < 128;
+
+          const order = [0, 1, 2].sort(() => Math.random() - 0.5);
+          const row1 = perms[order[0]];
+          const row2 = isBlack ? perms[order[1]] : row1;
+          const row3 = isBlack ? perms[order[2]] : row1;
+
+          for (let dx = 0; dx < 3; dx++) {
+            putSub(out1, x * 3 + dx, y, row1[dx] === 1);
+            putSub(out2, x * 3 + dx, y, row2[dx] === 1);
+            putSub(out3, x * 3 + dx, y, row3[dx] === 1);
+          }
+        }
+      }
+
+      c1.getContext('2d').putImageData(out1, 0, 0);
+      c2.getContext('2d').putImageData(out2, 0, 0);
+      c3.getContext('2d').putImageData(out3, 0, 0);
+      renderStack();
+    }
+
+    function renderStack() {
+      const out = document.getElementById('stackOut');
+      const ctx = out.getContext('2d');
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+
+      ctx.globalCompositeOperation = 'multiply';
+      let count = 0;
+      if (document.getElementById('use1').checked) { ctx.drawImage(c1, 0, 0); count++; }
+      if (document.getElementById('use2').checked) { ctx.drawImage(c2, 0, 0); count++; }
+      if (document.getElementById('use3').checked) { ctx.drawImage(c3, 0, 0); count++; }
+
+      document.getElementById('pairHint').textContent =
+        count >= 2 ? `Stacking ${count} shares — secret decoded!` : 'Select at least 2 shares to decode.';
+    }
+
+    generateThresholdShares();
+  </script>
+</body>
+</html>
